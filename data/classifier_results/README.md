@@ -1,0 +1,1 @@
+## This folder is for filtered logs using the classifier, and is where the model will consume logs ##

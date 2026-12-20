@@ -1,0 +1,1 @@
+## This folder is for model output and is where the agent will look at stats and write a report. ##
