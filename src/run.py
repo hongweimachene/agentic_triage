@@ -5,12 +5,22 @@ from src.agent import model_triage
 from src.report import generate_triage_report
 import gc
 import torch
+import sys
+
+if len(sys.argv) < 2:
+  print("Usage: python -m src.run <dataset_filename.json>")
+  print("Dataset file MUST be in data/otrf_raw/, and must be JSON.")
+  sys.exit(1)
 
 # STEP 1: CHOOSE LOG TO INVESTIGATE. Target log MUST be .json file
-target_log="msf_record_mic_2020-06-09225055.json"
+target_log=sys.argv[1]
 name_of_log=target_log.split(".")[0]
+if target_log.split(".")[-1] != "json":
+  print("File needs to be .json")
+  sys.exit(1)
 
 # STEP 2: NORMALIZE LOGS
+print(f"Processing file {target_log}...")
 json_path = Path(f"data/otrf_raw/{target_log}")
 normalized_logs = normalize_file(json_path)
 print(f"Normalized {len(normalized_logs)} events")
@@ -20,6 +30,7 @@ print(f"Normalized {len(normalized_logs)} events")
 #   print(row["summary"])
 
 # STEP 3: Run classifier on LOGS to filter them
+print(f"Classifying logs after normalization...")
 classifier = LayaTriageClassifier(escalate_threshold=0.5)
 filtered_logs = classifier.classify_batch(normalized_logs)
 
@@ -43,14 +54,15 @@ if torch.cuda.is_available():
   torch.cuda.empty_cache()
 
 # STEP 5: Agent PROCESSES filtered LOGS
+print(f"Using model to process classifier output at {CLASSIFIER_RES_PATH}...")
 model="gemma2:2b"
 model_output_path= f"data/model_output/{name_of_log}_modelVerdict.jsonl"
 processed, suspicious, high_risk = model_triage(input_path=CLASSIFIER_RES_PATH, output_path=model_output_path, model=model)
-print(f"Triaged {processed} events, with {suspicious} suspicious events and {high_risk} events needing human review, using {model}")
+print(f"Triaged {processed} events, with {suspicious} suspicious events and {high_risk} events needing human review, using {model} to {model_output_path}")
 
 # STEP 6: Agent writes Report
 report_dir= "reports"
 report_path= f"{report_dir}/{name_of_log}_REPORT.md"
 out = generate_triage_report(triage_path=model_output_path, report_path=report_path, model=model)
-print(f"Report genereated at {str(out)}")
+print(f"Report for {target_log} generated at {str(out)}")
 

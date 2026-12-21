@@ -1,8 +1,10 @@
 import json
 from pathlib import Path
+import sys
 from ollama import Client, ResponseError
 from tqdm import tqdm
 from src.mitre import apply_mitre_guard
+import httpx
 
 SYSTEM_PROMPT = """You are a Tier-2 SOC security analyst triaging Windows event logs.
 Given a normalized event summary, Laya's System-1 triage scores, and selected raw fields,
@@ -84,70 +86,84 @@ def model_triage(input_path: str | Path, output_path: str | Path , model: str = 
     processed = 0
     suspicious = 0
     high_risk = 0
-    client = Client(timeout=45.0)
+    client = Client(timeout=120.0)
 
-    with in_path.open("r", encoding="utf-8") as fin, out_path.open("w", encoding="utf-8") as fout:
-        lines = [line for line in fin if line.strip()]
-        if max_events is not None:
-            lines=lines[:max(1, max_events)]
-        total = len(lines)
-        pbar = tqdm(lines, total = total, desc=f"Model is processing {total} logs", unit="event")
+    try: 
+        with in_path.open("r", encoding="utf-8") as fin, out_path.open("w", encoding="utf-8") as fout:
+            lines = [line for line in fin if line.strip()]
+            if max_events is not None:
+                lines=lines[:max(1, max_events)]
+            total = len(lines)
+            # set up progress bar
+            pbar = tqdm(lines, total = total, desc=f"Model is processing {total} logs", unit="event")
 
-        for i, line in enumerate(pbar, start=1):
-            record = json.loads(line)
-            event_id = str(record.get("event_id",""))
-            pbar.set_postfix_str(f"Currently processing event {i}/{total}, at event ID = {event_id}")
-            try:
-                response = client.chat(
-                    model=model,
-                    format="json",
-                    options={
-                        "temperature": 0.15,
-                        "num_predict": 1200,
-                        "repeat_penalty" : 1.15,
-                        "repeat_last_n" : 64,
+            for i, line in enumerate(pbar, start=1):
+                record = json.loads(line)
+                event_id = str(record.get("event_id",""))
+                raw_content = ""
+                pbar.set_postfix_str(f"Currently processing event {i}/{total}, at event ID = {event_id}")
+                try:
+                    response = client.chat(
+                        model=model,
+                        format="json",
+                        options={
+                            "temperature": 0.15,
+                            "num_predict": 1200,
+                            "repeat_penalty" : 1.15,
+                            "repeat_last_n" : 64,
+                        },
+                        messages=[
+                            {"role": "system", "content": SYSTEM_PROMPT},
+                            {"role": "user", "content": build_user_prompt(record)},
+                        ],
+                    )
+                    raw_content = response["message"]["content"]
+                    model_verdict = json.loads(raw_content)
+                # catch model errors 
+                except ResponseError as err:
+                    raw_content="Response error"
+                    model_verdict = {
+                        "verdict": "ResponseError",
+                        "severity": 0,
+                        "reasoning": err.error,
+                        "mitre_techniques":[],
+                        "recommended_action": "Manual review required",
+                    }
+                except (httpx.TimeoutException, httpx.NetworkError) as err:
+                    model_verdict = {
+                        "verdict": "TimeoutException",
+                        "severity": 0,
+                        "reasoning": "Model response timed out",
+                        "mitre_techniques":[],
+                        "recommended_action": "Manual review required",
+                    }
+                except json.JSONDecodeError:
+                    model_verdict = {
+                        "verdict": "parse_error",
+                        "severity": 0,
+                        "reasoning": raw_content,
+                        "mitre_techniques":[],
+                        "recommended_action": "Manual review required",
+                    }
+
+                model_verdict = apply_mitre_guard(model_verdict)
+
+                result = {
+                    "event_id": record.get("event_id"),
+                    "summary": record.get("summary"),
+                    "laya": {
+                        "category": record.get("category"),
+                        "category_probability": record.get("category_probability"),
+                        "escalate_probability": record.get("escalate_probability"),
                     },
-                    messages=[
-                        {"role": "system", "content": SYSTEM_PROMPT},
-                        {"role": "user", "content": build_user_prompt(record)},
-                    ],
-                )
-            except ResponseError as err:
-                model_verdict = {
-                    "verdict": "ResponseError",
-                    "severity": 0,
-                    "reasoning": err.error,
-                    "mitre_techniques":[],
-                    "recommended_action": "Manual review required",
+                    "model": model_verdict,
                 }
-            
-            raw_content = response["message"]["content"]
-            try:
-                model_verdict = json.loads(raw_content)
-            except json.JSONDecodeError:
-                model_verdict = {
-                    "verdict": "parse_error",
-                    "severity": 0,
-                    "reasoning": raw_content,
-                    "mitre_techniques":[],
-                    "recommended_action": "Manual review required",
-                }
-
-            model_verdict = apply_mitre_guard(model_verdict)
-
-            result = {
-                "event_id": record.get("event_id"),
-                "summary": record.get("summary"),
-                "laya": {
-                    "category": record.get("category"),
-                    "category_probability": record.get("category_probability"),
-                    "escalate_probability": record.get("escalate_probability"),
-                },
-                "model": model_verdict,
-            }
-            if model_verdict['verdict'] == 'suspicious': suspicious+=1
-            if model_verdict['verdict'] == 'escalate_human': high_risk+=1
-            fout.write(json.dumps(result, ensure_ascii=False) + "\n")
-            fout.flush()  # crash-safe per line
-            processed += 1
+                if model_verdict['verdict'] == 'suspicious': suspicious+=1
+                if model_verdict['verdict'] == 'escalate_human': high_risk+=1
+                fout.write(json.dumps(result, ensure_ascii=False) + "\n")
+                fout.flush() 
+                processed += 1
+    except FileNotFoundError as err:
+        print(f"Error: {err}")
+        sys.exit(1)
     return processed, suspicious, high_risk

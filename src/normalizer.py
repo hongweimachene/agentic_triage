@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 from typing import Any
 from pathlib import Path
 import json
+import sys
 
 # Returns the first non-empty value found across dot-separated key paths
 def _get_nested(data: dict[str, Any], *paths: str, default: Any = None) -> Any:
@@ -217,16 +218,20 @@ def normalize_event(event: dict[str, Any]) -> dict[str, Any]:
       "raw": event,
   }
 
+# Normalize log events from file
 def normalize_batch(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
-  """Normalize a batch of Windows JSON log dictionaries."""
   return [normalize_event(ev) for ev in events if isinstance(ev, dict)]
 
 
 #Load JSON array into list of dicts
 def load_json_file(json_path: str | Path) -> list[dict]:
 
-  with open(json_path, "r", encoding="utf-8") as f:
-    raw_text = f.read().strip()
+  try:
+    with open(json_path, "r", encoding="utf-8") as f:
+      raw_text = f.read().strip()
+  except FileNotFoundError as err:
+    print(f"Error: {err}")
+    sys.exit(1)
 
   if not raw_text:
     return []

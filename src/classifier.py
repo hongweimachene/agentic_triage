@@ -44,6 +44,7 @@ class LayaTriageClassifier:
         results: list[dict[str, Any]] = []
 
         for ev in normalized_events:
+            # try to trim duplicate events
             state = str(ev.get("summary", "")).strip() or f"EventID={ev.get('event_id', 'unknown')}"
             if state not in cache:
                 cache[state] = self.router.predict(state, self.questions)
@@ -70,13 +71,29 @@ class LayaTriageClassifier:
                 "routing": raw_result.get("routing", {}),
             }
             results.append(enriched)
+        
+        # sort events by order of importance
+        PRIORITY_RANK = {
+            "high_risk_escalation": 0,
+            "suspicious_activity": 1,
+            "benign_routine": 2,
+        }
 
+        results.sort(
+            key=lambda item: (
+                PRIORITY_RANK.get(str(item.get("laya", {}).get("category", "")).lower(), 1),
+                not bool(item.get("laya", {}).get("escalate_to_model", False)),
+                -float(item.get("laya", {}).get("escalate_probability", 0.0) or 0.0),
+                -float(item.get("laya", {}).get("category_probability", 0.0) or 0.0),
+                str(item.get("event_id", "")),
+            )
+        )
+        
         print(f"Classified {len(normalized_events)} events ({len(cache)} unique summaries)")
         return results
 
-    
+# Write events that need escalation to the model to json file    
 def write_escalations_json(events: list[dict[str, Any]],output_path: str | Path,) -> int:
-        """Write every event marked for escalation, one JSON record per line."""
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
 

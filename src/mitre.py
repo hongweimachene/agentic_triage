@@ -20,6 +20,7 @@ ALLOWED_MITRE_IDS = {
     "T1685.001",
 }
 
+# Function to make sure model is not hallucinating att&ck techniques
 def apply_mitre_guard(model_pred: dict) -> dict:
     verdict = str(model_pred.get("verdict", "")).lower()
     try:
@@ -27,7 +28,7 @@ def apply_mitre_guard(model_pred: dict) -> dict:
     except (TypeError, ValueError):
         severity = 0
 
-    # Gate: only keep ATT&CK mappings on suspicious/high-risk events
+    # only keep ATT&CK mappings on suspicious/high-risk events
     if verdict == "benign" and severity < 3:
         model_pred["mitre_verified"] = "N/A"
         return model_pred
