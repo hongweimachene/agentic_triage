@@ -2,7 +2,7 @@
 
 ### by Hong Wei Chen
 
-A Python-based security alert triage pipeline for Windows JSON logs (such as OTRF Security-Datasets) that combines a fast, typed System 1 classifier (Laya) with a local escalation model (Ollama running `gemma2:2b`), MITRE ATT&CK technique attribution, and LLM markdown reporting.
+A Python-based security alert triage pipeline for Windows security event logs that combines a fast, typed System 1 classifier (Laya) with a local escalation model (Ollama running `gemma2:2b`), MITRE ATT&CK technique attribution, and LLM markdown reporting.
 
 ## Overview
 
