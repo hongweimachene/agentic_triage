@@ -40,6 +40,7 @@ PyYAML
    records = fetch_and_load_otrf(url, filename)
    print(f"Loaded {len(records)} log records")
    ```
+* Alternatively, you can use `curl` to download the dataset and use your own decompression tools to extract the dataset file. 
 * All pulled datasets will be in `data/otrf_raw/`. Any JSON datasets you wish to investigate must go in this folder.
 * Sample artifacts are generated from [this dataset from OTRF](https://github.com/OTRF/Security-Datasets/blob/master/datasets/atomic/windows/collection/host/msf_record_mic.zip).
 ## How to Run
