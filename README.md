@@ -2,7 +2,7 @@
 
 ### by Hong Wei Chen
 
-A Python-based security alert triage pipeline for Windows JSON logs (such as OTRF Security-Datasets) that combines a fast, typed System 1 classifier (Laya) with a local escalation model (Ollama running `gemma2:2b`), MITRE ATT&CK technique attribution, and LLM markdown reporting.
+A Python-based security alert triage pipeline for Windows security event logs that combines a fast, typed System 1 classifier (Laya) with a local escalation model (Ollama running `gemma2:2b`), MITRE ATT&CK technique attribution, and LLM markdown reporting.
 
 ## Overview
 
@@ -40,6 +40,7 @@ PyYAML
    records = fetch_and_load_otrf(url, filename)
    print(f"Loaded {len(records)} log records")
    ```
+* Alternatively, you can use `curl` to download the dataset and use your own decompression tools to extract the dataset file. 
 * All pulled datasets will be in `data/otrf_raw/`. Any JSON datasets you wish to investigate must go in this folder.
 * Sample artifacts are generated from [this dataset from OTRF](https://github.com/OTRF/Security-Datasets/blob/master/datasets/atomic/windows/collection/host/msf_record_mic.zip).
 ## How to Run
