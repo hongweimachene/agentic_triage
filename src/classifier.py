@@ -55,7 +55,7 @@ class LayaTriageClassifier:
             escalate_ans = answers.get("needs_deep_investigation", {})
 
             chosen_category = category_ans.get("choice", "suspicious_activity")
-            category_prob = float(category_ans.get("probability", 0.0))
+            category_prob = category_ans.get("confidence", 0.0)
             escalate_prob = float(escalate_ans.get("noul", 0.0))
 
             enriched = dict(ev)
@@ -66,7 +66,7 @@ class LayaTriageClassifier:
                 "escalate_to_model": (
                     chosen_category == "high_risk_escalation" or 
                     (chosen_category == "suspicious_activity" and escalate_prob >= self.escalate_threshold) or
-                    (chosen_category == "benign_routine" and category_prob < 0.5 and escalate_prob >= 0.6)
+                    (chosen_category == "benign_routine" and category_prob <= 0.5 and escalate_prob >= self.escalate_threshold)
                 ),
                 "routing": raw_result.get("routing", {}),
             }
