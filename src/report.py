@@ -133,7 +133,7 @@ def render_tables(stats: dict[str, Any]) -> str:
     ])
     if mitre_rows:
         for item in mitre_rows:
-            md.append(f"| {item.get('technique', '')} | {item.get('count', 0)} |")
+            md.append(f"| {item.get('technique', '').replace("|", "/")} | {item.get('count', 0)} |")
     else:
         md.append("| none | 0 |")
 

@@ -66,7 +66,7 @@ This data represents a series of security event logs, likely from a Windows syst
 | T1047 (Windows Management Instrumentation) | 35 |
 | T1059.003 (Windows Command Shell) | 4 |
 | T1047 (Windows Management Instrumentation (WMI)) | 2 |
-| T1059.003 (Windows Command Shell | Suspicious cmd.exe execution) | 1 |
+| T1059.003 (Windows Command Shell/Suspicious cmd.exe execution) | 1 |
 | T1021.001 (Remote Desktop Protocol) | 1 |
 
 ## Top Escalations
